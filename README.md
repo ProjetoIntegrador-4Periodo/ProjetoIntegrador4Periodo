@@ -5,44 +5,38 @@
 [![Código: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
 [![Licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-green.svg)](LICENSE)
 
-Projeto desenvolvido na disciplina de **Projeto Integrador**, com foco na aplicação de técnicas de Inteligência Artificial e Visão Computacional para auxiliar na detecção de câncer de mama em exames de mamografia digital.
+Projeto desenvolvido na disciplina de **Projeto Integrador (4º período)** com foco em Inteligência Artificial e Visão Computacional para apoiar a detecção de câncer de mama em exames de mamografia digital (FFDM).
 
-O projeto tem como objetivo investigar métodos capazes de identificar padrões associados a lesões mamárias, oferecendo suporte à análise médica por meio de modelos de aprendizado profundo aliados a técnicas de explicabilidade e avaliação de confiança.
+O problema que o projeto busca atacar é o alto volume de mamografias de rastreamento analisadas diariamente por radiologistas, onde a prevalência de casos positivos é baixa (~2%) e falsos negativos têm impacto clínico severo. O sistema foi pensado como ferramenta acadêmica de apoio à decisão (CAD – *Computer-Aided Diagnosis*), voltada para pesquisadores e profissionais de saúde em contexto de estudo, combinando classificação por Deep Learning com explicabilidade visual (XAI) e avaliação de confiança.
 
 > ⚠️ Trabalho acadêmico. Não é, e não deve ser usado como, ferramenta de diagnóstico médico.
 
 ---
 
-## Objetivo
+## Funcionalidades Principais
 
-Desenvolver um sistema baseado em Inteligência Artificial para análise de imagens mamográficas, utilizando técnicas de Visão Computacional e Deep Learning para identificar possíveis lesões e fornecer explicações sobre as decisões realizadas pelo modelo.
-
-Além da obtenção de um bom desempenho preditivo, o projeto busca garantir que as decisões produzidas pela inteligência artificial sejam transparentes, interpretáveis e confiáveis, contribuindo para pesquisas na área de diagnóstico assistido por computador (CAD – Computer-Aided Diagnosis).
-
----
-
-## Objetivos Específicos
-
-- Desenvolver modelos de classificação para imagens de mamografia;
-- Aplicar técnicas de aprendizado profundo na identificação de lesões mamárias;
-- Gerar explicações visuais das decisões tomadas pelos modelos;
-- Avaliar a qualidade das explicações utilizando métricas quantitativas;
-- Medir o grau de confiança e calibração das previsões realizadas;
-- Comparar diferentes métodos de explicabilidade e avaliar sua eficiência;
-- Produzir uma solução reprodutível, organizada e documentada para fins acadêmicos.
+- **Inventário e limpeza de DICOMs**: leitura de metadados, deduplicação e filtragem de arquivos inválidos (`scripts/inventariar_dicoms.py`).
+- **Pré-processamento mamográfico padronizado**: aplicação de LUT de modalidade/VOI, correção de fotometria (`MONOCHROME1`), segmentação da mama para remoção de bordas/artefatos, recorte, normalização por percentis, espelhamento consistente das mamas direitas e redimensionamento com *letterbox* (`src/data/preprocessamento.py` e `scripts/preprocessar_mamografia.py`).
+- **Classificação binária (câncer × não câncer)**: treinamento e comparação de arquiteturas de visão computacional (com foco em `ConvNeXt` via `timm` e comparativos com backbones pré-treinados como DINOv2 e RAD-DINO) usando divisão estrita por paciente (`patient_id`) para evitar vazamento de dados.
+- **Explicabilidade visual (XAI)**: geração de mapas de influência (Grad-CAM / Captum) acompanhados de checagens de fidelidade (sanity checks, deleção e inserção).
+- **Avaliação clínica e calibração**: medição de desempenho preditivo adequado a classes desbalanceadas e verificação da confiabilidade das probabilidades estimadas.
+- **Automação e reprodutibilidade**: experimentos configuráveis via YAML (`configs/`), rastreamento no MLflow e pipeline de CI com lint e testes automatizados.
 
 ---
 
-## Escopo do Projeto
+## Métricas Priorizadas e Justificativa
 
-O projeto contempla todas as etapas necessárias para o desenvolvimento de uma solução baseada em Inteligência Artificial aplicada à análise de mamografias, incluindo:
+Na base **RSNA Screening Mammography**, apenas cerca de **2%** das imagens correspondem a casos positivos de câncer. Por isso, **acurácia simples não é utilizada como métrica principal**, já que um classificador trivial que sempre prevê "não câncer" atingiria ~98% de acurácia sem utilidade clínica.
 
-- preparação e organização dos dados;
-- treinamento de modelos de Deep Learning;
-- avaliação de desempenho utilizando métricas apropriadas;
-- geração de explicações das predições;
-- validação da confiabilidade das previsões;
-- documentação dos experimentos e dos resultados obtidos.
+Priorizamos as seguintes métricas:
+
+| Métrica | Papel no projeto | Por que foi priorizada |
+|---------|------------------|------------------------|
+| **AUROC por mama** | Métrica principal de discriminação | Avalia a capacidade de ranquear mamas com câncer acima de mamas saudáveis independentemente do limiar de corte, agregando as vistas da mesma mama. |
+| **pF1 (Probabilistic F1)** | Métrica oficial da competição RSNA | Combina precisão e sensibilidade diretamente sobre probabilidades contínuas, penalizando modelos descalibrados. |
+| **F2-Score e Sensibilidade (Recall)** | Seleção de ponto de operação | Em rastreamento oncológico, um falso negativo (deixar passar um câncer) é mais grave que um falso positivo; o F2 dá peso maior à sensibilidade. |
+| **Especificidade** | Controle de falsos alarmes | Garante que o ganho de sensibilidade não gere excesso de alertas desnecessários para o radiologista. |
+| **ECE e Brier Score** | Calibração e confiança | Verificam se uma probabilidade prevista de 70% realmente corresponde a ~70% de chance real, requisito essencial para apoio à decisão. |
 
 ---
 
@@ -67,18 +61,63 @@ O projeto contempla todas as etapas necessárias para o desenvolvimento de uma s
 
 **[RSNA Breast Cancer Detection](https://www.kaggle.com/competitions/rsna-breast-cancer-detection)** — base principal do projeto.
 
-| | |
-|---|---|
+| Aspecto | Detalhe |
+|---------|---------|
 | Instituição | RSNA / Kaggle (2022) |
 | Tipo de imagem | Mamografia digital (FFDM), formato DICOM |
-| Volume | ~20 mil pacientes, mais de 54 mil imagens |
+| Volume | ~20 mil pacientes, mais de 54 mil imagens (~2% positivos) |
 | Rótulos | Presença ou ausência de câncer, densidade mamária, idade |
 
-A escolha considerou o prazo da disciplina: o RSNA é a base mais direta para treinar e validar a classificação, liberando tempo para aprofundar a **explicabilidade**. **CBIS-DDSM** e **VinDr-Mammo** seguem como candidatas para validação externa e para confrontar as explicações com máscaras reais de lesão, já que o RSNA não disponibiliza ROI.
+O comparativo completo entre RSNA, CBIS-DDSM e VinDr-Mammo está em [`docs/Levantamento Datasets.md`](docs/Levantamento%20Datasets.md). Instruções de download em [`data/README.md`](data/README.md). **Os dados não são versionados neste repositório.**
 
-O comparativo completo das três bases está em [`docs/Levantamento Datasets.md`](docs/Levantamento%20Datasets.md).
+---
 
-Instruções de download em [`data/README.md`](data/README.md). **Os dados não são versionados neste repositório.**
+## Como Instalar e Executar
+
+### Pré-requisitos
+- Python 3.12+
+- Git
+- Conta no Kaggle (apenas se for baixar as imagens reais do RSNA; os testes automatizados rodam sem o dataset usando DICOM sintético)
+
+### Passo a passo
+
+```bash
+# 1. Clonar o repositório
+git clone https://github.com/ProjetoIntegrador-4Periodo/ProjetoIntegrador4Periodo.git
+cd ProjetoIntegrador4Periodo
+
+# 2. Criar o ambiente virtual e instalar as dependências
+make setup
+source .venv/bin/activate   # No Windows: .venv\Scripts\activate
+
+# 3. (Opcional) Instalar os hooks de pre-commit
+make hooks
+
+# 4. Validar instalação, lint e testes automatizados
+make check
+```
+
+Caso não utilize `make`, os comandos equivalentes são:
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install --upgrade pip
+pip install -r requirements-dev.txt
+ruff check .
+black --check .
+pytest --cov=src --cov-report=term-missing
+```
+
+### Executando o pré-processamento (com dados do RSNA em `data/raw/`)
+
+```bash
+cp .env.example .env   # preencha suas credenciais do Kaggle se for baixar a base
+python scripts/inventariar_dicoms.py --entrada data/raw --saida data/interim/manifesto.csv
+python scripts/preprocessar_mamografia.py --manifesto data/interim/manifesto.csv --saida data/processed
+```
+
+Outros atalhos disponíveis: `make ajuda`.
 
 ---
 
@@ -86,18 +125,12 @@ Instruções de download em [`data/README.md`](data/README.md). **Os dados não 
 
 ```
 ProjetoIntegrador4Periodo/
-├── .github/
-│   ├── ISSUE_TEMPLATE/        # Modelos de tarefa, experimento e bug
-│   ├── workflows/ci.yml       # Lint, testes e checagem de dados sensíveis
-│   ├── CODEOWNERS             # Revisores automáticos por área
-│   └── pull_request_template.md
+├── .github/                   # Templates de issue/PR, CODEOWNERS e workflows CI
 ├── configs/                   # YAMLs de experimento (hiperparâmetros)
 ├── data/                      # Dados locais — conteúdo NÃO versionado
-│   ├── raw/                   #   download original do Kaggle
-│   ├── interim/               #   etapas intermediárias
-│   ├── processed/             #   dataset pronto para treino
-│   └── external/              #   CBIS-DDSM, VinDr-Mammo
-├── docs/                      # Documentação, escopo, requisitos, referencial
+├── docs/                      # Documentação, requisitos, ADRs, equipe e escopo
+│   ├── adr/                   #   Architecture Decision Records (ADRs)
+│   └── requisitos.md          #   Requisitos funcionais, não funcionais e de domínio
 ├── models/                    # Pesos treinados — NÃO versionados
 ├── notebooks/                 # Exploração (padrão: <etapa>-<iniciais>-<tema>)
 ├── reports/figures/           # Gráficos e mapas de calor gerados
@@ -110,8 +143,6 @@ ProjetoIntegrador4Periodo/
 │   ├── evaluation/            #   métricas, calibração, avaliação de XAI
 │   └── utils/                 #   caminhos, sementes, helpers
 ├── tests/                     # Testes automatizados (pytest)
-├── CONTRIBUTING.md            # Como contribuir — leia antes do primeiro PR
-├── SECURITY.md                # Dados sensíveis e credenciais
 ├── Makefile                   # make setup / lint / test / check
 ├── pyproject.toml             # Configuração de ruff, black e pytest
 └── requirements.txt           # Dependências de execução
@@ -119,72 +150,42 @@ ProjetoIntegrador4Periodo/
 
 ---
 
-## Como começar
-
-```bash
-git clone https://github.com/ProjetoIntegrador-4Periodo/ProjetoIntegrador4Periodo.git
-cd ProjetoIntegrador4Periodo
-
-make setup                 # cria a .venv e instala tudo
-source .venv/bin/activate  # Windows: .venv\Scripts\activate
-make hooks                 # ganchos de pre-commit
-
-cp .env.example .env       # preencha suas credenciais do Kaggle
-make check                 # confirma que o ambiente está ok
-```
-
-Comandos disponíveis: `make ajuda`.
-
----
-
-## Fluxo de contribuição
-
-**A `main` é protegida — ninguém commita direto nela.** Todo código entra por Pull Request.
-
-```bash
-git checkout main && git pull origin main
-git checkout -b feat/minha-tarefa
-# ... trabalhe, commite ...
-make check
-git push -u origin feat/minha-tarefa
-gh pr create --fill
-```
-
-O CI roda, o revisor (definido no `CODEOWNERS`) aprova e faz o merge.
-
-Leia [**CONTRIBUTING.md**](CONTRIBUTING.md) antes do primeiro PR — convenções de branch, de commit e o que nunca pode ser commitado.
-Resumo visual do fluxo em [`docs/FLUXO_GIT.md`](docs/FLUXO_GIT.md).
-
----
-
-## Documentação
-
-| Documento | Conteúdo |
-|-----------|----------|
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Padrões de branch, commit, PR e revisão |
-| [SECURITY.md](SECURITY.md) | Dados sensíveis, credenciais e o que fazer se vazar |
-| [docs/EQUIPE.md](docs/EQUIPE.md) | Papéis, divisão por área, rituais e próximos passos |
-| [CITATION.cff](CITATION.cff) | Como citar este trabalho |
-| [docs/FLUXO_GIT.md](docs/FLUXO_GIT.md) | Fluxo Git e comandos de emergência |
-| [docs/Levantamento Datasets.md](docs/Levantamento%20Datasets.md) | Comparativo RSNA × CBIS-DDSM × VinDr-Mammo |
-| [docs/Escopo do Projeto.docx](docs/Escopo%20do%20Projeto.docx) | Escopo formal da disciplina |
-| [docs/RF_RNF_RD.xlsx](docs/RF_RNF_RD.xlsx) | Requisitos funcionais, não funcionais e de domínio |
-| [docs/Artigo Referencial Teorico.pdf](docs/Artigo%20Referencial%20Teorico.pdf) | Referencial teórico |
-
----
-
-## Integrantes
+## Equipe e Papéis
 
 | Integrante | GitHub | Papel |
 |------------|--------|-------|
 | Kaique Vinicius Geska | [@KaiqueGeska](https://github.com/KaiqueGeska) | Scrum Master |
 | Jhonatan da Silva Margraf | [@Jhonatan-Margraf](https://github.com/Jhonatan-Margraf) | Líder |
-| Davi Specia | [@davidogral](https://github.com/davidogral) | CI/CD e integração |
+| Davi Specia | [@davispecia](https://github.com/davispecia) | CI/CD e integração |
 | Bruno Nava Mainardi | [@mainardikk](https://github.com/mainardikk) | MLOps |
-| Victor de Oliveira Ibarrola | — | Desenvolvimento |
+| Victor de Oliveira Ibarrola | [@VictorOliveiraIbarrola](https://github.com/VictorOliveiraIbarrola) | Desenvolvimento |
 | Thales Serschon | [@thalescr77](https://github.com/thalescr77) | Desenvolvimento |
 
-Detalhes das responsabilidades em [docs/EQUIPE.md](docs/EQUIPE.md).
+Mais detalhes sobre responsabilidades e rituais em [`docs/EQUIPE.md`](docs/EQUIPE.md).
+
+---
+
+## Documentação, Requisitos e ADRs
+
+### Requisitos e Decisões de Arquitetura
+- **[Requisitos do Sistema (`docs/requisitos.md`)](docs/requisitos.md)** — lista completa e priorizada de RF, RNF e RD (planilha original em [`docs/RF_RNF_RD.xlsx`](docs/RF_RNF_RD.xlsx)).
+- **Architecture Decision Records (`docs/adr/`)**:
+  - [ADR 0001 — Arquitetura modular do pipeline](docs/adr/0001-arquitetura-do-pipeline.md)
+  - [ADR 0002 — Uso de Python 3.12, PyTorch e timm (ConvNeXt)](docs/adr/0002-linguagem-e-framework.md)
+  - [ADR 0003 — Base RSNA e pipeline de pré-processamento DICOM](docs/adr/0003-base-rsna-e-preprocessamento.md)
+  - [ADR 0004 — Rastreamento com MLflow e CI com GitHub Actions](docs/adr/0004-rastreamento-mlflow-e-ci.md)
+
+### Demais Documentos
+| Documento | Conteúdo |
+|-----------|----------|
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Padrões de branch, commit, PR e revisão |
+| [SECURITY.md](SECURITY.md) | Dados sensíveis, credenciais e o que fazer se vazar |
+| [docs/EQUIPE.md](docs/EQUIPE.md) | Papéis, divisão por área, rituais e próximos passos |
+| [docs/FLUXO_GIT.md](docs/FLUXO_GIT.md) | Fluxo Git e comandos de emergência |
+| [docs/Levantamento Datasets.md](docs/Levantamento%20Datasets.md) | Comparativo RSNA × CBIS-DDSM × VinDr-Mammo |
+| [docs/Escopo do Projeto.docx](docs/Escopo%20do%20Projeto.docx) | Escopo formal da disciplina |
+| [docs/Artigo Referencial Teorico.pdf](docs/Artigo%20Referencial%20Teorico.pdf) | Referencial teórico |
+| [Quadro Kanban do Projeto](https://github.com/orgs/ProjetoIntegrador-4Periodo/projects/1) | Acompanhamento de tarefas e entregas no GitHub Projects |
 
 ---
 
@@ -193,5 +194,3 @@ Detalhes das responsabilidades em [docs/EQUIPE.md](docs/EQUIPE.md).
 O código e a documentação deste repositório estão sob a [Licença MIT](LICENSE).
 
 A licença **não cobre os dados**: RSNA, CBIS-DDSM e VinDr-Mammo têm termos de uso próprios, aceitos individualmente por cada integrante no Kaggle, no TCIA e no PhysioNet. Nenhuma imagem médica é redistribuída aqui.
-
-Projeto desenvolvido para fins acadêmicos na disciplina de **Projeto Integrador**. Os modelos aqui desenvolvidos não constituem ferramenta de diagnóstico médico.
