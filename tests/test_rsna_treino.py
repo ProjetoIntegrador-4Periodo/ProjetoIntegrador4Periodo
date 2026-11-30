@@ -301,6 +301,8 @@ def test_saidas_padronizadas_do_run(tmp_path):
     assert resumo["metrica_selecao"] == "f2_melhor"
     assert resumo["limiar_selecao"] == resumo["validacao"]["limiar_f2"]
     assert (tmp_path / "ckpt" / "melhor.pt").is_file()
+    for grafico in ("curvas_roc_pr", "calibracao", "matriz_confusao", "histograma_scores"):
+        assert (run / f"{grafico}.png").is_file()
 
 
 def test_early_stopping_para_e_retomar_nao_passa_do_ponto(tmp_path):
@@ -456,3 +458,23 @@ def test_com_ema_a_validacao_e_o_melhor_pt_usam_os_pesos_da_ema(tmp_path):
         prob = torch.sigmoid(rede(torch.stack([dados[i][0] for i in range(len(dados))]))).squeeze(1)
     salvas = pd.read_csv(tmp_path / "run" / "predicoes_val_imagem.csv").prob
     np.testing.assert_allclose(salvas, prob.numpy(), rtol=1e-5)
+
+
+def test_nome_do_run_mostra_o_que_a_fase_compara():
+    from types import SimpleNamespace
+
+    from src.training.rsna_execucao import nome_do_run
+
+    cfg = cfg_mini()
+    cfg2 = SimpleNamespace(entrada=SimpleNamespace(representacao="realce_3canais"))
+    proporcao = {"lr": 2e-5, "negativos_por_positivo": 4}
+    assert nome_do_run("ajuste", cfg, cfg2, 0, 9, proporcao) == "t9 · lr 2e-5 · 1:4 · seed 0"
+    assert (
+        nome_do_run("ajuste", cfg, cfg2, 0, 9, proporcao, ["negativos_por_positivo"])
+        == "t9 · 1:4 · seed 0"
+    )
+    ema = {"lr": 2e-5, "ema": True, "ema_decaimento": 0.995}
+    assert nome_do_run("ajuste", cfg, cfg2, 0, 12, ema, ["ema", "ema_decaimento"]) == (
+        "t12 · EMA 0.995 · seed 0"
+    )
+    assert nome_do_run("final", cfg, cfg2, 2, None) == f"{cfg.modelo} · realce · seed 2"

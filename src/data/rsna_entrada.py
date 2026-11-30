@@ -222,6 +222,15 @@ def representar_realce_3canais(
     )
 
 
+def representar_clahe(
+    anatomia: np.ndarray, dentro: np.ndarray, spacing_mm: float, cfg: ConfigEntrada
+) -> np.ndarray:
+    """(H, W, 1) uint8: só o canal CLAHE do realce (repetido nos 3 canais, como o cinza); fundo 0."""
+    if not dentro.any():
+        return np.zeros((*anatomia.shape, 1), np.uint8)
+    return canal_clahe(preencher_fundo(anatomia, dentro), dentro, cfg.realce)[:, :, None]
+
+
 @dataclass(frozen=True)
 class Representacao:
     # (anatomia uint8, máscara bool, spacing_resultante_mm, config) -> (H, W, C) uint8, fundo 0
@@ -233,6 +242,7 @@ class Representacao:
 REPRESENTACOES: dict[str, Representacao] = {
     "cinza": Representacao(representar_cinza),
     "realce_3canais": Representacao(representar_realce_3canais, canais_de_pico=(1,)),
+    "clahe": Representacao(representar_clahe),
 }
 
 

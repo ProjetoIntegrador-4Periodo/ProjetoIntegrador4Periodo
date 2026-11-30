@@ -91,6 +91,53 @@ def caminho_relativo(
     return Path(modo) / f"{base}_seed{semente}"
 
 
+def _numero(valor: Any) -> str:
+    """2e-05 -> 2e-5; 10.0 -> 10."""
+    return (
+        re.sub(r"e([+-])0*(\d)", r"e\1\2", f"{valor:g}")
+        if isinstance(valor, int | float)
+        else str(valor)
+    )
+
+
+def _destaque(chave: str, valor: Any, ema_decaimento: float) -> str:
+    if chave == "lr":
+        return f"lr {_numero(valor)}"
+    if chave == "negativos_por_positivo":
+        return f"1:{_numero(valor)}"
+    if chave == "ema":
+        return f"EMA {ema_decaimento}" if valor else "sem EMA"
+    if chave == "ema_decaimento":
+        return f"EMA {valor}"
+    return f"{chave} {_numero(valor)}"
+
+
+def nome_do_run(
+    modo: str,
+    cfg: ConfigTreino,
+    cfg2: ConfigEtapa2,
+    semente: int,
+    tentativa: int | None,
+    alteracoes: dict[str, Any] | None = None,
+    destaque: list[str] | None = None,
+) -> str:
+    """Nome no MLflow com o que importa na comparação.
+
+    ajuste -> ``t9 · 1:4 · seed 0`` (as chaves de ``destaque``, ou todos os ``--set``);
+    final -> ``convnext_tiny · cinza · seed 1``. A pasta de runs/ vai na tag ``pasta``.
+    """
+    representacao = cfg2.entrada.representacao.removesuffix("_3canais")
+    if modo != "ajuste":
+        return f"{cfg.modelo} · {representacao} · seed {semente}"
+    alteracoes = alteracoes or {}
+    chaves = destaque if destaque else list(alteracoes)
+    if "ema" in chaves and "ema_decaimento" in chaves:
+        chaves = [c for c in chaves if c != "ema_decaimento"]  # "EMA 0.995" já diz os dois
+    decaimento = alteracoes.get("ema_decaimento", cfg.do_modelo.ema_decaimento)
+    partes = [_destaque(c, alteracoes[c], decaimento) for c in chaves if c in alteracoes]
+    return " · ".join([f"t{tentativa}", *partes, f"seed {semente}"])
+
+
 def fabrica_de_datasets(cfg2: ConfigEtapa2):
     def fabrica(manifest: pd.DataFrame, treino: bool):
         return MamografiaRSNA.da_config(cfg2, manifest, treino=treino)

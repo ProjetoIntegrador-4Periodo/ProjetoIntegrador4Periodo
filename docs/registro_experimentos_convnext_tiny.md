@@ -172,17 +172,34 @@ Motivo da escolha (21/10, aprovada): tentativa 5 (seed 0; seed 1 na tentativa 6)
 
 ## 4. Treinos finais
 
-Uma linha por pasta `runs/<modelo>_<rep>_seed<N>/`. "Melhor val." é a
-validação do `melhor.pt` sobre as treinadas (até 30). Tempo = `segundos_total` / 3600.
+Uma linha por pasta `runs/<modelo>_<rep>_seed<N>/`. Aqui, "Melhor val." conta a partir de 1: é a validação do `melhor.pt` sobre as treinadas (até 30). Tempo = `segundos_total` / 3600.
+
+### Versão 1: paciência 5 (21/10, arquivada em `runs/final_v1_paciencia/`)
+
+Configuração da seção 3, até 30 épocas de referência (7.170 passos), paciência 5, seeds 1, 2 e 3, representações intercaladas por seed (cinza 1, realce 1, cinza 2...). Início às 01:04 e fim às 09:15. Checkpoints em `checkpoints/final_v1_paciencia/`.
+
+| Representação | Seed | Melhor val. / treinadas | f2_melhor | limiar_f2 | f1_melhor | f1_5_melhor | pf1 | roc_auc | pr_auc | sens_esp90 | esp_sens90 | limiar_sens90 | Tempo (h) | Retomado? |
+|---------------|------|-------------------------|-----------|-----------|-----------|-------------|-----|---------|--------|------------|------------|---------------|-----------|-----------|
+| cinza | 1 | 10/15 | 0.379 | 0.550 | 0.315 | 0.344 | 0.132 | 0.856 | 0.268 | 0.619 | 0.576 | 0.088 | 1.37 | não |
+| cinza | 2 | 13/18 | 0.400 | 0.392 | 0.328 | 0.365 | 0.177 | 0.860 | 0.282 | 0.619 | 0.513 | 0.030 | 1.53 | não |
+| cinza | 3 | 11/16 | 0.368 | 0.734 | 0.337 | 0.356 | 0.122 | 0.826 | 0.260 | 0.560 | 0.479 | 0.077 | 1.36 | não |
+| realce_3canais | 1 | 5/10 | 0.272 | 0.188 | 0.226 | 0.231 | 0.081 | 0.760 | 0.121 | 0.464 | 0.335 | 0.052 | 1.02 | não |
+| realce_3canais | 2 | 7/12 | 0.315 | 0.126 | 0.258 | 0.284 | 0.097 | 0.776 | 0.182 | 0.476 | 0.318 | 0.021 | 1.17 | não |
+| realce_3canais | 3 | 12/17 | 0.303 | 0.560 | 0.270 | 0.268 | 0.104 | 0.814 | 0.201 | 0.500 | 0.469 | 0.094 | 1.65 | não |
+
+Média ± desvio entre seeds (`rsna_comparar`): cinza F2 0,383 ± 0,016, PR AUC 0,270 ± 0,011, ROC AUC 0,847 ± 0,018, esp_sens90 0,523 ± 0,049; realce_3canais F2 0,296 ± 0,022, PR AUC 0,168 ± 0,042, ROC AUC 0,783 ± 0,028, esp_sens90 0,374 ± 0,083.
+
+- **Cinza contra realce_3canais (concluída, não será refeita):** sob o mesmo protocolo, o realce perdeu para o cinza nos três pares de seed e em todas as métricas (F2 -0,087, cerca de 4 vezes o desvio entre seeds; PR AUC -0,102; ROC AUC -0,064). O realce também atingiu o melhor mais cedo (validações 5 e 7 em duas seeds). Ressalva: o ajuste rodou só no cinza, então o realce usou hiperparâmetros escolhidos para a outra representação.
+- **Parada antecipada:** os 6 treinos pararam pela paciência, entre 10 e 18 das 30 validações. Com 30 épocas, o cosine desce bem mais devagar que no ajuste (12 épocas), e a paciência 5 cortou antes do fim do cosine, com o lr ainda entre 9e-6 e 1,7e-5 (o pico é 2e-5), disparada pelas oscilações normais do F2 entre validações (cerca de ±0,03). No ajuste, o vencedor melhorou até o fim justamente na fase de lr baixo (1,4e-6 na última validação), que nenhum treino final alcançou. Por isso o cinza da versão 1 (F2 0,383) não superou o ajuste (0,382 na média de 2 seeds).
+- **Decisão (21/10):** refazer só o cinza, seeds 1, 2 e 3, com 30 épocas de referência e sem parada antecipada, mantendo o `melhor.pt` pelo F2 (versão 2, abaixo).
+
+### Versão 2: cinza, 30 épocas sem parada antecipada
 
 | Representação | Seed | Melhor val. / treinadas | f2_melhor | limiar_f2 | f1_melhor | f1_5_melhor | pf1 | roc_auc | pr_auc | sens_esp90 | esp_sens90 | limiar_sens90 | Tempo (h) | Retomado? |
 |---------------|------|-------------------------|-----------|-----------|-----------|-------------|-----|---------|--------|------------|------------|---------------|-----------|-----------|
 | cinza | 1 | | | | | | | | | | | | | |
 | cinza | 2 | | | | | | | | | | | | | |
 | cinza | 3 | | | | | | | | | | | | | |
-| realce_3canais | 1 | | | | | | | | | | | | | |
-| realce_3canais | 2 | | | | | | | | | | | | | |
-| realce_3canais | 3 | | | | | | | | | | | | | |
 
 ## 5. Observações e problemas encontrados
 

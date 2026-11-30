@@ -4,6 +4,11 @@ Os arquivos de runs/<nome>/ são a fonte que vai para o git e que o script de
 comparação lê; o MLflow é a interface para navegar e comparar runs. Os dois
 recebem as mesmas métricas. Checkpoints nunca sobem como artefato: o caminho
 deles fica na tag ``checkpoint_dir``.
+
+No MLflow, cada modo tem o seu experimento (``<experimento>_ajuste`` e
+``<experimento>_final``), as tentativas de ajuste ficam dentro de um run-pai
+por estudo (``--estudo``) e as métricas vão com prefixo (``val/``, ``treino/``,
+``sistema/``, ``progresso/``, ``melhor/``), que a interface mostra em seções.
 """
 
 from __future__ import annotations
@@ -102,29 +107,77 @@ def _simples(valor: Any) -> Any:
     return valor
 
 
+_TREINO = {"loss_treino": "treino/loss", "lr": "treino/lr"}
+_SISTEMA = {
+    "imagens_s", "imagens_s_regime", "imagens_s_validacao_regime",
+    "segundos_treino", "segundos_validacao", "vram_pico_gb",
+}  # fmt: skip
+_PROGRESSO = {"epoca", "passo", "epocas_amostragem", "melhorou"}
+
+
+def nome_no_mlflow(chave: str) -> str:
+    """Nome de uma coluna do historico.csv no MLflow: o prefixo vira a seção na interface."""
+    if chave.startswith("val_"):
+        return "val/" + chave.removeprefix("val_")
+    if chave in _TREINO:
+        return _TREINO[chave]
+    if chave in _SISTEMA:
+        return f"sistema/{chave}"
+    if chave in _PROGRESSO:
+        return f"progresso/{chave}"
+    return chave
+
+
+def experimento_do_modo(base: str, modo: str | None) -> str:
+    """``rsna_fold0`` -> ``rsna_fold0_ajuste`` / ``rsna_fold0_final``."""
+    return f"{base}_{modo}" if modo else base
+
+
 class Registro:
     """
     MLflow opcional (``mlflow.ativo``) por trás de uma interface mínima.
 
     ``run_id`` vai para o checkpoint: ao retomar um treino, as métricas
-    continuam no mesmo run.
+    continuam no mesmo run. Com ``estudo``, um run novo nasce dentro do
+    run-pai daquele estudo, criado na primeira tentativa.
     """
 
-    def __init__(self, cfg_mlflow: dict[str, Any]) -> None:
+    def __init__(
+        self,
+        cfg_mlflow: dict[str, Any],
+        modo: str | None = None,
+        estudo: str | None = None,
+        rotulo: str | None = None,
+    ) -> None:
         self.ativo = bool(cfg_mlflow.get("ativo", False))
         self.run_id: str | None = None
+        self.estudo = estudo
+        self.rotulo = rotulo  # nome do run no MLflow; sem ele, o nome da pasta
         if not self.ativo:
             return
         import mlflow
 
         self.mlflow = mlflow
         mlflow.set_tracking_uri(cfg_mlflow["tracking_uri"])
-        nome = cfg_mlflow.get("experimento", "rsna_fold0")
+        nome = experimento_do_modo(cfg_mlflow.get("experimento", "rsna_fold0"), modo)
         if mlflow.get_experiment_by_name(nome) is None:
             artefatos = cfg_mlflow.get("artefatos_dir")
             local = Path(artefatos).resolve().as_uri() if artefatos else None
             mlflow.create_experiment(nome, artifact_location=local)
-        mlflow.set_experiment(nome)
+        self.experimento_id = mlflow.set_experiment(nome).experiment_id
+
+    def run_do_estudo(self, estudo: str) -> str:
+        """Id do run-pai do estudo, criado (já encerrado) se ainda não existir."""
+        cliente = self.mlflow.MlflowClient()
+        # Compara o nome aqui, não no filtro: o filtro do MLflow não escapa aspas.
+        for run in cliente.search_runs([self.experimento_id], "tags.tipo = 'estudo'"):
+            if run.data.tags.get("estudo") == estudo:
+                return run.info.run_id
+        pai = cliente.create_run(
+            self.experimento_id, run_name=estudo, tags={"tipo": "estudo", "estudo": estudo}
+        )
+        cliente.set_terminated(pai.info.run_id)
+        return pai.info.run_id
 
     def iniciar(
         self, nome: str, params: dict[str, Any], tags: dict[str, Any], run_id: str | None
@@ -134,18 +187,23 @@ class Registro:
         if run_id:
             self.mlflow.start_run(run_id=run_id)
         else:
-            self.mlflow.start_run(run_name=nome)
+            pai = {"mlflow.parentRunId": self.run_do_estudo(self.estudo)} if self.estudo else {}
+            self.mlflow.start_run(run_name=self.rotulo or nome, tags={**pai, "pasta": nome})
             planos = achatar(params)
             itens = [(k, str(v)[:6000]) for k, v in planos.items()]
             for inicio in range(0, len(itens), 100):
                 self.mlflow.log_params(dict(itens[inicio : inicio + 100]))
+        if self.estudo:
+            tags = {**tags, "estudo": self.estudo}
         self.mlflow.set_tags({k: str(v) for k, v in tags.items()})
         self.run_id = self.mlflow.active_run().info.run_id
 
     def epoca(self, metricas: dict[str, float], passo: int) -> None:
         """Métricas de uma validação, no passo do otimizador (o eixo x no MLflow)."""
         if self.ativo:
-            validas = {k: float(v) for k, v in metricas.items() if v is not None and v == v}
+            validas = {
+                nome_no_mlflow(k): float(v) for k, v in metricas.items() if v is not None and v == v
+            }
             self.mlflow.log_metrics(validas, step=passo)
 
     def resumo(self, metricas: dict[str, float]) -> None:
@@ -189,3 +247,113 @@ def curvas_roc_pr(mamas: pd.DataFrame, destino: Path, titulo: str) -> None:
     fig.tight_layout()
     fig.savefig(destino, dpi=100)
     plt.close(fig)
+
+
+def matriz_de_confusao(
+    mamas: pd.DataFrame, limiar: float, destino: Path, titulo: str, criterio: str = ""
+) -> None:
+    """Matriz de confusão por mama no limiar escolhido, com contagens e % de cada classe real."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import numpy as np
+
+    real = mamas.cancer.to_numpy().astype(int)
+    previsto = (mamas.prob.to_numpy() >= limiar).astype(int)
+    contagens = np.array([[np.sum((real == r) & (previsto == p)) for p in (0, 1)] for r in (0, 1)])
+    por_linha = contagens / np.maximum(contagens.sum(axis=1, keepdims=True), 1)
+    fig, eixo = plt.subplots(figsize=(5.2, 4.6))
+    eixo.imshow(por_linha, cmap="Blues", vmin=0, vmax=1)
+    for r in (0, 1):
+        for p in (0, 1):
+            eixo.text(
+                p, r, f"{contagens[r, p]}\n{por_linha[r, p]:.1%}", ha="center", va="center",
+                color="white" if por_linha[r, p] > 0.5 else "black", fontsize=12,
+            )  # fmt: skip
+    rotulos = ["sem câncer", "câncer"]
+    eixo.set(
+        xticks=[0, 1], yticks=[0, 1], xticklabels=rotulos, yticklabels=rotulos,
+        xlabel="previsto", ylabel="real",
+        title=f"Matriz de confusão por mama\nlimiar {limiar:.3f}" + (f" ({criterio})" if criterio else ""),
+    )  # fmt: skip
+    fig.suptitle(titulo, fontsize=9)
+    fig.tight_layout()
+    fig.savefig(destino, dpi=100)
+    plt.close(fig)
+
+
+def erro_de_calibracao(mamas: pd.DataFrame, faixas: int = 10) -> float:
+    """ECE com faixas de mesma quantidade de mamas (a base é muito desbalanceada)."""
+    import numpy as np
+
+    prob, real = mamas.prob.to_numpy(), mamas.cancer.to_numpy()
+    grupos = np.array_split(np.argsort(prob), faixas)
+    return float(sum(len(g) * abs(prob[g].mean() - real[g].mean()) for g in grupos) / len(prob))
+
+
+def curva_de_calibracao(mamas: pd.DataFrame, destino: Path, titulo: str, faixas: int = 10) -> None:
+    """Probabilidade prevista x frequência real de câncer, por faixas de mesma quantidade."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from sklearn.calibration import calibration_curve
+
+    real, prevista = calibration_curve(mamas.cancer, mamas.prob, n_bins=faixas, strategy="quantile")
+    limite = max(prevista.max(), real.max()) * 1.05
+    fig, eixo = plt.subplots(figsize=(5.2, 4.6))
+    eixo.plot([0, limite], [0, limite], "--", color="gray", label="calibração perfeita")
+    eixo.plot(prevista, real, "o-", label="modelo")
+    eixo.set(
+        xlim=(0, limite), ylim=(0, limite),
+        xlabel="probabilidade prevista (média da faixa)", ylabel="frequência real de câncer",
+        title=f"Calibração por mama ({faixas} faixas de mesma quantidade)\n"
+        f"ECE {erro_de_calibracao(mamas, faixas):.4f}",
+    )  # fmt: skip
+    eixo.legend(loc="upper left")
+    fig.suptitle(titulo, fontsize=9)
+    fig.tight_layout()
+    fig.savefig(destino, dpi=100)
+    plt.close(fig)
+
+
+def histograma_de_scores(mamas: pd.DataFrame, limiar: float, destino: Path, titulo: str) -> None:
+    """Distribuição das probabilidades de mamas com e sem câncer (cada uma normalizada)."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import numpy as np
+
+    faixas = np.linspace(0, 1, 41)
+    fig, eixo = plt.subplots(figsize=(6.4, 4.2))
+    for valor, nome, cor in ((0, "sem câncer", "tab:blue"), (1, "câncer", "tab:red")):
+        prob = mamas.prob[mamas.cancer == valor]
+        eixo.hist(
+            prob, bins=faixas, weights=np.full(len(prob), 1 / max(len(prob), 1)),
+            histtype="stepfilled", alpha=0.35, color=cor, edgecolor=cor, label=f"{nome} (n={len(prob)})",
+        )  # fmt: skip
+    eixo.axvline(limiar, ls="--", color="black", label=f"limiar {limiar:.3f}")
+    eixo.set(
+        xlabel="probabilidade prevista", ylabel="fração das mamas da classe",
+        title="Distribuição dos scores por mama",
+    )  # fmt: skip
+    eixo.legend()
+    fig.suptitle(titulo, fontsize=9)
+    fig.tight_layout()
+    fig.savefig(destino, dpi=100)
+    plt.close(fig)
+
+
+def graficos_da_validacao(
+    mamas: pd.DataFrame, limiar: float | None, pasta: Path, titulo: str, criterio: str = ""
+) -> None:
+    """Todos os PNGs da melhor validação na pasta do run (sobem com os artefatos)."""
+    if not 0 < mamas.cancer.sum() < len(mamas):
+        return
+    curvas_roc_pr(mamas, pasta / "curvas_roc_pr.png", titulo)
+    curva_de_calibracao(mamas, pasta / "calibracao.png", titulo)
+    if limiar is not None:
+        matriz_de_confusao(mamas, limiar, pasta / "matriz_confusao.png", titulo, criterio)
+        histograma_de_scores(mamas, limiar, pasta / "histograma_scores.png", titulo)

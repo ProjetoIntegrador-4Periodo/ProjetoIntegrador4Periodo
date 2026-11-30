@@ -367,7 +367,7 @@ for lr in 1e-2 5e-3 2e-3; do
   for seed in 0 1; do
     echo "=== $(date '+%F %T') lr=$lr seed=$seed"
     .venv/bin/python -m scripts.rsna_treinar --modo ajuste --modelo resnet50 --representacao cinza \
-      --seed $seed --set lr=$lr || echo "=== FALHOU lr=$lr seed=$seed (código $?)"
+      --seed $seed --estudo "resnet50 - Fase 1 - taxa de aprendizado" --set lr=$lr || echo "=== FALHOU lr=$lr seed=$seed (código $?)"
   done
 done
 echo "=== $(date '+%F %T') fim"
@@ -380,7 +380,7 @@ $env:PYTHONUNBUFFERED = "1"
 foreach ($lr in "1e-2", "5e-3", "2e-3") {
   foreach ($seed in 0, 1) {
     "=== $(Get-Date -Format s) lr=$lr seed=$seed"
-    .\.venv\Scripts\python.exe -m scripts.rsna_treinar --modo ajuste --modelo resnet50 --representacao cinza --seed $seed --set lr=$lr
+    .\.venv\Scripts\python.exe -m scripts.rsna_treinar --modo ajuste --modelo resnet50 --representacao cinza --seed $seed --estudo "resnet50 - Fase 1 - taxa de aprendizado" --set lr=$lr
     if ($LASTEXITCODE -ne 0) { "=== FALHOU lr=$lr seed=$seed (código $LASTEXITCODE)" }
   }
 }
@@ -457,7 +457,7 @@ Linux:
 ```bash
 for lr in 1e-2 5e-3 2e-3; do
   for seed in 0 1; do
-    python -m scripts.rsna_treinar --modo ajuste --modelo resnet50 --representacao cinza --seed $seed --set lr=$lr
+    python -m scripts.rsna_treinar --modo ajuste --modelo resnet50 --representacao cinza --seed $seed --estudo "resnet50 - Fase 1 - taxa de aprendizado" --set lr=$lr
   done
 done
 ```
@@ -466,21 +466,23 @@ Windows (PowerShell):
 ```powershell
 foreach ($lr in "1e-2", "5e-3", "2e-3") {
   foreach ($seed in 0, 1) {
-    python -m scripts.rsna_treinar --modo ajuste --modelo resnet50 --representacao cinza --seed $seed --set lr=$lr
+    python -m scripts.rsna_treinar --modo ajuste --modelo resnet50 --representacao cinza --seed $seed --estudo "resnet50 - Fase 1 - taxa de aprendizado" --set lr=$lr
   }
 }
 ```
 
 **Fase 2, proporção** (com o melhor lr da fase 1, 1 seed cada; o 1:10 já vem da fase 1):
 ```bash
-python -m scripts.rsna_treinar --modo ajuste --modelo resnet50 --representacao cinza --seed 0 --set lr=<melhor> negativos_por_positivo=1 pos_weight=1
-python -m scripts.rsna_treinar --modo ajuste --modelo resnet50 --representacao cinza --seed 0 --set lr=<melhor> negativos_por_positivo=4
+python -m scripts.rsna_treinar --modo ajuste --modelo resnet50 --representacao cinza --seed 0 --estudo "resnet50 - Fase 2 - proporção" --set lr=<melhor> negativos_por_positivo=1 pos_weight=1 --destaque negativos_por_positivo
+python -m scripts.rsna_treinar --modo ajuste --modelo resnet50 --representacao cinza --seed 0 --estudo "resnet50 - Fase 2 - proporção" --set lr=<melhor> negativos_por_positivo=4 --destaque negativos_por_positivo
 ```
 
 **Fase 3, EMA** (a melhor combinação até ali, 1 seed):
 ```bash
-python -m scripts.rsna_treinar --modo ajuste --modelo resnet50 --representacao cinza --seed 0 --set lr=<melhor> negativos_por_positivo=<melhor> ema=true
+python -m scripts.rsna_treinar --modo ajuste --modelo resnet50 --representacao cinza --seed 0 --estudo "resnet50 - Fase 3 - EMA" --set lr=<melhor> negativos_por_positivo=<melhor> ema=true --destaque ema
 ```
+
+**`--estudo`** agrupa as tentativas da fase num run-pai do MLflow (experimento `rsna_fold0_ajuste`). Use sempre o mesmo texto na mesma fase, com o modelo na frente, para não misturar com as fases do `convnext_tiny`. Na retomada (`--retomar --tentativa N`) ele não é preciso. **`--destaque`** escolhe quais `--set` aparecem no nome do run (ex.: `t9 · 1:4 · seed 0`); nas fases 2 e 3 ele evita repetir o lr, que é fixo na fase.
 
 **Empates:** nas fases 2 e 3, se a diferença de F2 para a melhor opção for pequena (da ordem da diferença entre as duas seeds da fase 1), rode a seed 1 só nas opções empatadas, com os mesmos `--set`, antes de decidir.
 

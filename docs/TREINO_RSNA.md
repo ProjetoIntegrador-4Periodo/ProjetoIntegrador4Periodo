@@ -36,7 +36,9 @@ python -m scripts.rsna_treino_verificar smoke
 python -m scripts.rsna_treino_verificar sanidade
 
 # ajuste: uma tentativa por comando (12 épocas de referência em passos, só validação)
-python -m scripts.rsna_treinar --modo ajuste --modelo convnext_tiny --representacao cinza --seed 0 --set lr=5e-5
+# --estudo agrupa as tentativas num run-pai no MLflow (ponha o modelo no nome)
+python -m scripts.rsna_treinar --modo ajuste --modelo convnext_tiny --representacao cinza --seed 0 \
+  --estudo "convnext_tiny - Fase 1 - taxa de aprendizado" --set lr=5e-5
 python -m scripts.rsna_comparar --ajuste              # runs/ajuste/ajuste.{csv,md}
 
 # treino final: grave a config escolhida em configs/treino.yaml e rode as 3 seeds
@@ -44,11 +46,11 @@ for rep in cinza realce_3canais; do for seed in 1 2 3; do
   python -m scripts.rsna_treinar --modo final --modelo convnext_tiny --representacao $rep --seed $seed
 done; done
 
-# caiu: o mesmo comando com --retomar (no ajuste, também --tentativa N)
+# caiu: o mesmo comando com --retomar (no ajuste, também --tentativa N; o --estudo não é preciso)
 python -m scripts.rsna_treinar --modo final --modelo convnext_tiny --representacao cinza --seed 1 --retomar
 
 python -m scripts.rsna_comparar                       # runs/comparacao.{csv,md}
-mlflow ui --backend-store-uri sqlite:////mnt/SSD2/rsna_treino/mlflow.db --port 5000
+# MLflow: https://mlflow-rsna.duckdns.org (servidor do projeto)
 
 # só no fim, uma vez por configuração escolhida
 python -m scripts.rsna_avaliar_teste --run runs/convnext_tiny_cinza_seed1 --uso-unico-confirmado
@@ -150,11 +152,12 @@ seguinte só começa com aprovação.
 - **Comandos** (fase 1; nas fases 2 e 3, os `--set` com o lr escolhido):
   ```bash
   for lr in 1e-4 5e-5 2e-5; do for seed in 0 1; do
-    python -m scripts.rsna_treinar --modo ajuste --modelo convnext_tiny --representacao cinza --seed $seed --set lr=$lr
+    python -m scripts.rsna_treinar --modo ajuste --modelo convnext_tiny --representacao cinza --seed $seed \
+      --estudo "convnext_tiny - Fase 1 - taxa de aprendizado" --set lr=$lr
   done; done
-  python -m scripts.rsna_treinar --modo ajuste ... --seed 0 --set lr=<melhor> negativos_por_positivo=1 pos_weight=1
-  python -m scripts.rsna_treinar --modo ajuste ... --seed 0 --set lr=<melhor> negativos_por_positivo=4
-  python -m scripts.rsna_treinar --modo ajuste ... --seed 0 --set lr=<melhor> negativos_por_positivo=<melhor> ema=true
+  python -m scripts.rsna_treinar --modo ajuste ... --estudo "convnext_tiny - Fase 2 - proporção" --seed 0 --set lr=<melhor> negativos_por_positivo=1 pos_weight=1 --destaque negativos_por_positivo
+  python -m scripts.rsna_treinar --modo ajuste ... --estudo "convnext_tiny - Fase 2 - proporção" --seed 0 --set lr=<melhor> negativos_por_positivo=4 --destaque negativos_por_positivo
+  python -m scripts.rsna_treinar --modo ajuste ... --estudo "convnext_tiny - Fase 3 - EMA" --seed 0 --set lr=<melhor> negativos_por_positivo=<melhor> ema=true --destaque ema
   ```
 - **Tempo:** cerca de 5 min por época de referência na RTX 4060 (treino + validação), ~1 h por tentativa, ~6 h na fase 1.
 - **Depois do ajuste:** a config vencedora vai para a seção `convnext_tiny` do `configs/treino.yaml` e roda no treino final com 3 seeds (1, 2 e 3) em cada representação.
@@ -167,7 +170,7 @@ As configs versionadas não têm caminhos absolutos. Cada máquina cria o `confi
 - `maquina`: o nome da máquina que vai nas tags (vazio = hostname).
 - `etapa2`: `etapa1_dir`, `realce_dir` e `verificacao_dir` dos dados da Etapa 2.
 - `treino`: `checkpoints_dir` (`ultimo.pt` e `melhor.pt`) e `verificacao_dir` (saídas de `rsna_treino_verificar`).
-- `mlflow`: `tracking_uri` (SQLite local no SSD, ou `http://servidor:5000` para um servidor compartilhado) e `artefatos_dir` (onde os artefatos ficam quando o experimento é criado localmente).
+- `mlflow`: `tracking_uri` (o servidor do projeto, `https://mlflow-rsna.duckdns.org`, com usuário e senha em `~/.mlflow/credentials`; ou um SQLite local) e `artefatos_dir` (só para SQLite local: onde ficam os artefatos).
 - `pipeline_rsna`: `rsna_dir` e `saida_dir`, só para a divisão e a Etapa 1.
 
 **`caminhos`**
@@ -176,7 +179,7 @@ As configs versionadas não têm caminhos absolutos. Cada máquina cria o `confi
 
 **`mlflow`**
 - `ativo`: liga e desliga o MLflow.
-- `experimento`: nome do experimento, `rsna_fold0`.
+- `experimento`: base do nome dos experimentos, `rsna_fold0`; o ajuste vai para `rsna_fold0_ajuste` e o treino final para `rsna_fold0_final`.
 
 **Raiz da config**
 - `modelo`: o modelo padrão quando não há `--modelo`.
@@ -283,6 +286,9 @@ tem de estar no arquivo, para o repositório refletir o que foi treinado.
 | `predicoes_val_mama.csv` | Melhor validação, por mama: `prediction_id, patient_id, laterality, cancer, prob, n_imagens` |
 | `metricas_finais.json` | Melhor validação e passo, métricas, `limiar_selecao`, `ic95_validacao`, batch, passos por validação, EMA, tempo, `mlflow_run_id` |
 | `curvas_roc_pr.png` | ROC e precisão-revocação por mama da melhor validação |
+| `matriz_confusao.png` | Matriz de confusão por mama no `limiar_selecao`, com contagens e % de cada classe real |
+| `calibracao.png` | Probabilidade prevista x frequência real de câncer (10 faixas de mesma quantidade de mamas) e o ECE |
+| `histograma_scores.png` | Distribuição das probabilidades de mamas com e sem câncer, com o `limiar_selecao` |
 
 Colunas do `historico.csv`:
 - `epoca` (o número da validação), `passo` (passos do otimizador até ali), `epocas_amostragem` (épocas da proporção do modelo até ali), `lr` (no início do segmento), `loss_treino` e `imagens_s`;
@@ -292,12 +298,14 @@ Colunas do `historico.csv`:
 
 No `prob`, a probabilidade é a sigmoide do logit. No `cancer`, 1 numa mama quer dizer que alguma das imagens dela tem câncer.
 
-**MLflow** (experimento `rsna_fold0`, um run por treino):
+**MLflow** (servidor do projeto, um run por treino):
+- **Nome do run:** o que a comparação precisa ver. Ajuste: `t<N> · <destaque> · seed <S>` (ex.: `t9 · 1:4 · seed 0`), com as chaves do `--destaque` ou, sem ele, todos os `--set`; nas fases 2 e 3, use `--destaque` para não repetir o lr, que é fixo na fase. Final: `<modelo> · <representação> · seed <S>`. A pasta de `runs/` fica na tag `pasta`.
+- **Experimentos:** `rsna_fold0_ajuste` e `rsna_fold0_final`. No ajuste, cada tentativa fica dentro de um run-pai com o nome do `--estudo` (ex.: `convnext_tiny - Fase 2 - proporção`), criado na primeira tentativa do estudo; na interface, o pai recolhe e expande as tentativas. No final, use "Group by" pela tag `representacao` para ver a média das seeds.
 - **Params:** todos os hiperparâmetros e a config da Etapa 2, achatados (ex.: `treino.hiperparametros.lr`).
-- **Métricas:** as do `historico.csv` por validação, com step = passo do otimizador (as curvas de proporções diferentes ficam no mesmo eixo), mais `melhor_*`.
-- **Tags:** `modelo`, `timm_nome`, `representacao`, `seed`, `modo`, `maquina`, `gpu`, `commit`, `alteracoes_locais`, `batch_efetivo`, `alteracoes` e `checkpoint_dir`.
-- **Artefatos:** a pasta do run (configs, predições, curvas). Os checkpoints não sobem.
-- O backend de arquivos (`mlruns/`) do MLflow 3 está em modo de manutenção e recusa gravar, por isso o padrão é SQLite.
+- **Métricas:** as do `historico.csv` por validação, com step = passo do otimizador (as curvas de proporções diferentes ficam no mesmo eixo). O prefixo vira a seção na interface: `val/` (métricas de validação), `treino/` (`loss`, `lr`), `sistema/` (velocidade, tempo, VRAM), `progresso/` (`epoca`, `passo`, `epocas_amostragem`, `melhorou`) e `melhor/` (a melhor validação, um valor só). O teste vai como `teste/` e `teste/<ponto>/`.
+- **Tags:** `modelo`, `timm_nome`, `representacao`, `seed`, `modo`, `estudo` (ajuste), `pasta`, `maquina`, `gpu`, `commit`, `alteracoes_locais`, `batch_efetivo`, `alteracoes` e `checkpoint_dir`. Os runs-pai têm `tipo=estudo`.
+- **Artefatos:** a pasta do run (configs, predições, gráficos). Os checkpoints não sobem.
+- Os runs até 21/10 foram migrados do SQLite local (`/mnt/SSD2/rsna_treino/mlflow.db`); a tag `migracao.run_id_local` guarda o id antigo.
 
 **Comparação dos treinos finais:** `runs/comparacao.{csv,md}`, uma linha por modelo e representação, com:
 - média ± desvio das métricas entre as seeds;

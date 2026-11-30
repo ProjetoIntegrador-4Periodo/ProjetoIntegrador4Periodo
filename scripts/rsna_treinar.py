@@ -5,7 +5,8 @@ Usa só o treino e a validação; o teste hold-out nunca é carregado. Rode a pa
     # tentativa de ajuste (orçamento de ajuste.epocas épocas de 1:10 em passos),
     # trocando hiperparâmetros na hora
     python -m scripts.rsna_treinar --modo ajuste --modelo convnext_tiny --representacao cinza \\
-        --seed 0 --set lr=5e-5 negativos_por_positivo=4
+        --seed 0 --estudo "convnext_tiny - Fase 2 - proporção" --set lr=5e-5 negativos_por_positivo=4 \\
+        --destaque negativos_por_positivo
 
     # treino final com a config do configs/treino.yaml (sem --set), uma seed por vez
     python -m scripts.rsna_treinar --modo final --modelo convnext_tiny --representacao cinza --seed 1
@@ -14,7 +15,8 @@ Usa só o treino e a validação; o teste hold-out nunca é carregado. Rode a pa
     python -m scripts.rsna_treinar --modo final --modelo convnext_tiny --representacao cinza --seed 1 --retomar
 
 Saídas: runs/<modelo>_<rep>_seed<N>/ (final) ou runs/ajuste/<modelo>_<rep>_tentativa<N>/
-(ajuste), checkpoints em caminhos.checkpoints_dir/<mesmo caminho>/ e o run no MLflow.
+(ajuste), checkpoints em caminhos.checkpoints_dir/<mesmo caminho>/ e o run no MLflow
+(experimento <experimento>_ajuste, dentro do run-pai do --estudo, ou <experimento>_final).
 """
 
 from __future__ import annotations
@@ -24,6 +26,7 @@ from pathlib import Path
 
 import torch
 
+from src.data.rsna_entrada import REPRESENTACOES
 from src.evaluation.rsna_metricas import metricas_reportadas
 from src.models.rsna_modelo import criar_modelo
 from src.training.rsna_config import caminho_do_repo
@@ -33,6 +36,7 @@ from src.training.rsna_execucao import (
     dados_do_treino,
     fabrica_de_datasets,
     ler_alteracoes,
+    nome_do_run,
     proxima_tentativa,
     registrar_inicio,
 )
@@ -48,20 +52,38 @@ def main() -> None:
     parser.add_argument("--config", type=Path, default=CONFIGS_DIR / "treino.yaml")
     parser.add_argument("--modelo", help="chave de `modelos` (padrão: `modelo` da config)")
     parser.add_argument(
-        "--representacao", choices=["cinza", "realce_3canais"], help="padrão: etapa2.yaml"
+        "--representacao", choices=sorted(REPRESENTACOES), help="padrão: etapa2.yaml"
     )
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--set", nargs="*", default=[], metavar="CHAVE=VALOR", help="só no ajuste")
     parser.add_argument("--retomar", action="store_true", help="continua do ultimo.pt")
     parser.add_argument("--tentativa", type=int, help="número da tentativa a retomar (ajuste)")
+    parser.add_argument(
+        "--estudo", help='ajuste: o que a tentativa investiga, ex. "Fase 1 - taxa de aprendizado"'
+    )
+    parser.add_argument(
+        "--destaque",
+        nargs="*",
+        default=[],
+        metavar="CHAVE",
+        help="ajuste: chaves do --set que vão no nome do run (padrão: todas)",
+    )
     args = parser.parse_args()
 
     if args.modo == "final" and args.set:
         parser.error("o treino final usa só o configs/treino.yaml: grave a config escolhida lá")
     if args.modo == "ajuste" and args.retomar and args.tentativa is None:
         parser.error("no ajuste, --retomar precisa de --tentativa N")
+    if args.modo == "ajuste" and not args.retomar and not args.estudo:
+        parser.error(
+            'no ajuste, informe --estudo (ex.: "convnext_tiny - Fase 1 - taxa de aprendizado")'
+        )
+    if args.modo == "final" and args.estudo:
+        parser.error("--estudo é só do ajuste; o treino final vai para o experimento _final")
 
     alteracoes = ler_alteracoes(args.set)
+    if fora := [c for c in args.destaque if c not in alteracoes]:
+        parser.error(f"--destaque com chave que não está no --set: {', '.join(fora)}")
     cfg, cfg2 = carregar_configs(args.config, args.modelo, args.representacao, alteracoes)
     runs_dir = caminho_do_repo(cfg.caminhos.get("runs_dir", "runs"))
     tentativa = args.tentativa
@@ -111,7 +133,12 @@ def main() -> None:
         treino,
         validacao,
         fabrica_de_datasets(cfg2),
-        Registro(cfg.mlflow),
+        Registro(
+            cfg.mlflow,
+            args.modo,
+            args.estudo,
+            nome_do_run(args.modo, cfg, cfg2, args.seed, tentativa, alteracoes, args.destaque),
+        ),
         params,
         tags,
         retomar=args.retomar,

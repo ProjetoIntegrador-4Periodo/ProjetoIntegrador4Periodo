@@ -1,0 +1,79 @@
+{
+  "nome": "convnext_tiny_cinza_seed2",
+  "modo": "final",
+  "semente": 2,
+  "modelo": "convnext_tiny",
+  "timm_nome": "convnext_tiny.in12k_ft_in1k",
+  "batch_real": 12,
+  "acumulacao": 3,
+  "batch_efetivo": 36,
+  "metrica_selecao": "f2_melhor",
+  "limiar_selecao": 0.39233678579330444,
+  "melhor_epoca": 12,
+  "melhor_passo": 3107,
+  "epocas_treinadas": 18,
+  "parou_por_paciencia": true,
+  "segundos_total": 5514.748260844091,
+  "validacao": {
+    "pf1": 0.17736988949824545,
+    "f1_melhor": 0.32835820895522383,
+    "limiar_f1": 0.5563995838165283,
+    "f1_5_melhor": 0.3650684931506849,
+    "limiar_f1_5": 0.39233678579330444,
+    "f2_melhor": 0.40039062500000006,
+    "limiar_f2": 0.39233678579330444,
+    "roc_auc": 0.859706280157918,
+    "pr_auc": 0.28221557166676575,
+    "sens_esp90": 0.6190476190476191,
+    "esp_sens90": 0.513050153531218,
+    "limiar_sens90": 0.03021458350121975,
+    "n_mamas": 3992,
+    "n_positivas": 84
+  },
+  "ic95_validacao": {
+    "pf1": {
+      "ic_inferior": 0.13678821472339836,
+      "ic_superior": 0.21742175604464997,
+      "reamostras": 2000
+    },
+    "f1_melhor": {
+      "ic_inferior": 0.26052705354639755,
+      "ic_superior": 0.4251516683518704,
+      "reamostras": 2000
+    },
+    "f1_5_melhor": {
+      "ic_inferior": 0.28866216602555916,
+      "ic_superior": 0.45202717747322413,
+      "reamostras": 2000
+    },
+    "f2_melhor": {
+      "ic_inferior": 0.3195876288659794,
+      "ic_superior": 0.4854412586435706,
+      "reamostras": 2000
+    },
+    "roc_auc": {
+      "ic_inferior": 0.8155332751012473,
+      "ic_superior": 0.8990017750215199,
+      "reamostras": 2000
+    },
+    "pr_auc": {
+      "ic_inferior": 0.18754477538153166,
+      "ic_superior": 0.3849968395254826,
+      "reamostras": 2000
+    },
+    "sens_esp90": {
+      "ic_inferior": 0.5064935064935064,
+      "ic_superior": 0.7176470588235294,
+      "reamostras": 2000
+    },
+    "esp_sens90": {
+      "ic_inferior": 0.2992447942182574,
+      "ic_superior": 0.7580877456062554,
+      "reamostras": 2000
+    }
+  },
+  "passos_por_validacao": 239,
+  "imagens_por_validacao": 8580,
+  "ema": false,
+  "mlflow_run_id": "97b4c1da80d04bb399ed9750a980b678"
+}

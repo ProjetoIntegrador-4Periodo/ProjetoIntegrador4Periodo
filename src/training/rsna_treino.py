@@ -43,7 +43,7 @@ from src.models.rsna_ema import ModeloEMA
 from src.models.rsna_modelo import criar_otimizador, criar_scheduler, passos_de_aquecimento
 from src.training.rsna_amostragem import indices_da_epoca, indices_do_segmento
 from src.training.rsna_config import ConfigTreino, recusar_teste
-from src.training.rsna_registro import Registro, curvas_roc_pr, gravar_json
+from src.training.rsna_registro import Registro, graficos_da_validacao, gravar_json
 
 Fabrica = Callable[[pd.DataFrame, bool], Dataset]
 Amostrador = Callable[[int], np.ndarray]
@@ -478,11 +478,15 @@ def treinar(
     resumo["mlflow_run_id"] = registro.run_id
     gravar_json(execucao.run_dir / "metricas_finais.json", resumo)
     if (execucao.run_dir / "predicoes_val_mama.csv").is_file():
-        mamas = pd.read_csv(execucao.run_dir / "predicoes_val_mama.csv")
-        if 0 < mamas.cancer.sum() < len(mamas):
-            curvas_roc_pr(mamas, execucao.run_dir / "curvas_roc_pr.png", execucao.nome)
+        graficos_da_validacao(
+            pd.read_csv(execucao.run_dir / "predicoes_val_mama.csv"),
+            resumo["limiar_selecao"],
+            execucao.run_dir,
+            execucao.nome,
+            cfg.metrica_selecao,
+        )
     registro.resumo(
-        {f"melhor_{k}": v for k, v in resumo["validacao"].items() if isinstance(v, int | float)}
+        {f"melhor/{k}": v for k, v in resumo["validacao"].items() if isinstance(v, int | float)}
     )
     registro.artefatos(execucao.run_dir)
     registro.encerrar()

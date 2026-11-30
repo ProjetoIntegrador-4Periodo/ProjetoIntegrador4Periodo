@@ -30,6 +30,8 @@ from src.data.rsna_entrada import (
 )
 
 COLUNAS_NECESSARIAS = ["image_id", "png_anatomia", "png_mascara", "spacing_resultante_mm", "cancer"]
+# Representações que podem vir da pasta de realce pré-calculada (o clahe é o canal B dela)
+REPRESENTACOES_DA_PASTA = ("realce_3canais", "clahe")
 
 
 class MamografiaRSNA(Dataset):
@@ -38,8 +40,8 @@ class MamografiaRSNA(Dataset):
 
     ``manifest`` é o ``manifest_processado.csv`` (ou um recorte dele, por
     exemplo só o split de treino); ``etapa1_dir`` é a pasta que o contém.
-    ``realce_dir`` só vale para ``realce_3canais``; sem ela, o realce é
-    calculado na hora.
+    ``realce_dir`` vale para ``realce_3canais`` e ``clahe`` (que usa só o canal B
+    da pasta); sem ela, o realce é calculado na hora.
     """
 
     def __init__(
@@ -58,7 +60,7 @@ class MamografiaRSNA(Dataset):
         self.entrada = entrada
         self.augmentation = augmentation if augmentation and augmentation.ativa else None
         self.realce_dir = None
-        if realce_dir is not None and entrada.representacao == "realce_3canais":
+        if realce_dir is not None and entrada.representacao in REPRESENTACOES_DA_PASTA:
             self.realce_dir = Path(realce_dir)
             conferir_pasta_realce(self.realce_dir, entrada)
 
@@ -68,7 +70,7 @@ class MamografiaRSNA(Dataset):
     ) -> MamografiaRSNA:
         """Pasta e representação pela config; augmentation só com ``treino=True``."""
         realce_dir = None
-        if cfg.entrada.representacao == "realce_3canais":
+        if cfg.entrada.representacao in REPRESENTACOES_DA_PASTA:
             realce_dir = cfg.caminhos["realce_dir"]
         augmentation = replace(cfg.augmentation, ativa=True) if treino else None
         return cls(manifest, cfg.caminhos["etapa1_dir"], cfg.entrada, augmentation, realce_dir)
@@ -82,6 +84,8 @@ class MamografiaRSNA(Dataset):
         representada = None
         if self.realce_dir is not None:
             representada = ler_realce(self.realce_dir, linha.image_id)
+            if self.entrada.representacao == "clahe":
+                representada = np.ascontiguousarray(representada[:, :, 2:3])
         rng = None
         if self.augmentation is not None:
             rng = np.random.default_rng(int(torch.randint(0, 2**62, (1,)).item()))

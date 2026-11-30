@@ -81,6 +81,28 @@ def test_entrada_cinza_repete_o_canal_e_normaliza_como_imagenet():
     np.testing.assert_allclose(x[:, 0, -1], fundo, rtol=1e-5)
 
 
+def test_entrada_clahe_e_o_canal_b_do_realce_repetido_nos_3_canais():
+    from dataclasses import replace
+
+    from src.data.rsna_entrada import representar
+
+    anatomia, mascara = mama_png()
+    realce = representar(anatomia, mascara, 0.1, replace(ENTRADA, representacao="realce_3canais"))
+    clahe = representar(anatomia, mascara, 0.1, replace(ENTRADA, representacao="clahe"))
+
+    assert clahe.shape == (*anatomia.shape, 1)
+    np.testing.assert_array_equal(clahe[:, :, 0], realce[:, :, 2])
+    assert (clahe[mascara == 0] == 0).all()
+    assert not np.array_equal(clahe[:, :, 0], np.where(mascara > 0, anatomia, 0)), "difere do cinza"
+
+    x = preparar_entrada(anatomia, mascara, 0.1, replace(ENTRADA, representacao="clahe"))
+    assert x.shape == (3, 96, 64)
+    reconstruido = (
+        x * np.array(ENTRADA.desvio)[:, None, None] + np.array(ENTRADA.media)[:, None, None]
+    )
+    np.testing.assert_allclose(reconstruido[0], reconstruido[2], atol=1e-5)
+
+
 def test_sem_augmentation_e_deterministica():
     anatomia, mascara = mama_png()
     a = preparar_entrada(anatomia, mascara, 0.1, ENTRADA, ConfigAugmentation(ativa=False))

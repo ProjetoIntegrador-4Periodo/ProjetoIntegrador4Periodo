@@ -135,18 +135,18 @@ def main() -> None:
     tabela.to_csv(saida / "recortes_teste.csv", index=False)
     gravar_json(saida / "metricas_teste.json", resultado)
 
-    registro = Registro(cfg_atual.mlflow)
+    registro = Registro(cfg_atual.mlflow, resumo.get("modo"))
     if registro.ativo and resumo.get("mlflow_run_id"):
         registro.iniciar(run.name, {}, {"avaliado_no_teste": "sim"}, resumo["mlflow_run_id"])
         registro.resumo(
             {
-                f"teste_{k}": v
+                f"teste/{k}": v
                 for k, v in resultado["sem_limiar"].items()
                 if isinstance(v, int | float)
             }
         )
         for ponto, valores in resultado["pontos_de_operacao"].items():
-            registro.resumo({f"teste_{ponto}_{k}": v for k, v in valores.items()})
+            registro.resumo({f"teste/{ponto}/{k}": v for k, v in valores.items()})
         registro.artefatos(saida, "teste")
         registro.encerrar()
 
