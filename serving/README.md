@@ -4,7 +4,7 @@ Interface web para analisar um exame de mamografia com o modelo treinado. API Fa
 
 ## Rodar
 
-Na raiz do repositório, com o `.venv` do projeto:
+Na raiz do repositório, com o `.venv` do projeto e as dependências de `requirements-serving.txt` (as do treino mais FastAPI e Uvicorn):
 
 ```bash
 # 1. Frontend (uma vez, ou depois de mudar o front)
