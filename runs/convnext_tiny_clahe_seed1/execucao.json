@@ -1,0 +1,9 @@
+{
+  "commit": "0024409f602b6fc7c6bf687df6afff5dd9012088",
+  "alteracoes_locais": true,
+  "checkpoint_dir": "/mnt/SSD2/rsna_treino/checkpoints/convnext_tiny_clahe_seed1",
+  "mlflow_tracking_uri": "https://mlflow-rsna.duckdns.org",
+  "mlflow_experimento": "rsna_fold0",
+  "inicio": "2026-11-04 16:42:27",
+  "comando": "/home/user/Documents/ProjetoIntegrador4Periodo/scripts/rsna_treinar.py --modo final --modelo convnext_tiny --representacao clahe --seed 1"
+}

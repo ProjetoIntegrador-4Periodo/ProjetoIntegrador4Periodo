@@ -1,0 +1,9 @@
+{
+  "commit": "0024409f602b6fc7c6bf687df6afff5dd9012088",
+  "alteracoes_locais": true,
+  "checkpoint_dir": "/mnt/SSD2/rsna_treino/checkpoints/convnext_tiny_cinza_seed1",
+  "mlflow_tracking_uri": "sqlite:////mnt/SSD2/rsna_treino/mlflow.db",
+  "mlflow_experimento": "rsna_fold0",
+  "inicio": "2026-10-21 10:31:57",
+  "comando": "/home/user/Documents/ProjetoIntegrador4Periodo/scripts/rsna_treinar.py --modo final --config /mnt/SSD2/rsna_treino/logs/treino_final_v2.yaml --modelo convnext_tiny --representacao cinza --seed 1"
+}

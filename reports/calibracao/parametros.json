@@ -1,0 +1,35 @@
+{
+  "convnext_tiny_cinza_seed1": {
+    "nenhum": {},
+    "temperatura": {
+      "T": 0.6507380799773738
+    },
+    "platt": {
+      "a": 0.8189592058350371,
+      "b": -2.770478203697523
+    },
+    "isotonica": {}
+  },
+  "convnext_tiny_cinza_seed2": {
+    "nenhum": {},
+    "temperatura": {
+      "T": 0.7620864478570049
+    },
+    "platt": {
+      "a": 0.7105136434133108,
+      "b": -2.3072390141965946
+    },
+    "isotonica": {}
+  },
+  "convnext_tiny_cinza_seed3": {
+    "nenhum": {},
+    "temperatura": {
+      "T": 0.6527389544607398
+    },
+    "platt": {
+      "a": 0.7767752763490394,
+      "b": -2.873353742346926
+    },
+    "isotonica": {}
+  }
+}

@@ -1,0 +1,7 @@
+# Dependências do serving (serving/api: API FastAPI e interface web): as do treino mais
+# FastAPI e Uvicorn. O frontend (serving/frontend) usa Node 20 e o package.json.
+# Python alvo: 3.12. Instale o torch pelo índice oficial antes (ver requirements-treino.txt).
+
+-r requirements-treino.txt
+fastapi==0.148.0
+uvicorn==0.54.0

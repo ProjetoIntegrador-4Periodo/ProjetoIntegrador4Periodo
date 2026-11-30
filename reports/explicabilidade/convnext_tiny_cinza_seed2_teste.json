@@ -1,0 +1,100 @@
+{
+  "run": "convnext_tiny_cinza_seed2",
+  "split": "teste",
+  "limiar": 0.39233678579330444,
+  "semente": 0,
+  "bloco_perturbacao_px": 16,
+  "metodos": [
+    "gradcam",
+    "gradcam++"
+  ],
+  "n_por_categoria": {
+    "VP": 8,
+    "FN": 8,
+    "FP": 8,
+    "VN": 8
+  },
+  "onde_o_mapa_cai": {
+    "gradcam": {
+      "massa_na_mama": 0.8441,
+      "concentracao_brilho_p99": 0.8965,
+      "segundos": 0.9033
+    },
+    "gradcam++": {
+      "massa_na_mama": 0.9388,
+      "concentracao_brilho_p99": 0.9558,
+      "segundos": 0.9055
+    }
+  },
+  "concentracao_brilho_por_categoria": {
+    "gradcam": {
+      "FN": 1.033,
+      "FP": 0.804,
+      "VN": 1.147,
+      "VP": 0.602
+    },
+    "gradcam++": {
+      "FN": 1.206,
+      "FP": 0.717,
+      "VN": 1.336,
+      "VP": 0.564
+    }
+  },
+  "sanidade_spearman_media": {
+    "gradcam": {
+      "original": 1.0,
+      "cabeca": 0.33,
+      "estagio4": 0.027,
+      "estagio3": -0.022,
+      "estagio2": 0.016,
+      "estagio1": -0.021,
+      "stem": -0.102
+    },
+    "gradcam++": {
+      "original": 1.0,
+      "cabeca": 0.43,
+      "estagio4": 0.025,
+      "estagio3": -0.034,
+      "estagio2": 0.009,
+      "estagio1": -0.1,
+      "stem": 0.001
+    }
+  },
+  "sanidade_ssim_media": {
+    "gradcam": {
+      "original": 1.0,
+      "cabeca": 0.586,
+      "estagio4": 0.505,
+      "estagio3": 0.309,
+      "estagio2": 0.227,
+      "estagio1": 0.365,
+      "stem": 0.296
+    },
+    "gradcam++": {
+      "original": 1.0,
+      "cabeca": 0.613,
+      "estagio4": 0.882,
+      "estagio3": 0.787,
+      "estagio2": 0.146,
+      "estagio1": 0.857,
+      "stem": 0.793
+    }
+  },
+  "perturbacao_area_media": {
+    "deletar": {
+      "aleatorio": 0.2058,
+      "brilho": 0.1803,
+      "gradcam": 0.0442,
+      "gradcam++": 0.0495
+    },
+    "inserir": {
+      "aleatorio": 0.2336,
+      "brilho": 0.3263,
+      "gradcam": 0.7839,
+      "gradcam++": 0.7814
+    }
+  },
+  "n_sanidade": 12,
+  "n_perturbacao": 16,
+  "segundos_total": 759.7
+}

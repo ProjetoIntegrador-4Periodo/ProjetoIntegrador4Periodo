@@ -1,0 +1,37 @@
+# Serving do classificador RSNA (API FastAPI + frontend React).
+# Caminhos desta máquina. Para outra máquina, copie para serving/config.local.yaml
+# (fora do git) ou aponte SERVING_CONFIG para outro arquivo.
+
+# Run do treino final servido: lê config_treino.yaml, config_etapa2.yaml,
+# execucao.json, metricas_finais.json, predicoes_val_mama.csv e, se houver, teste/metricas_teste.json.
+run_dir: /home/user/Documents/ProjetoIntegrador4Periodo/runs/final_v1_paciencia/convnext_tiny_cinza_seed2
+
+# null = <checkpoint_dir do execucao.json>/melhor.pt
+checkpoint: null
+
+# Parâmetros da Etapa 1 (DICOM -> PNG); os mesmos usados para gerar os dados do treino.
+pipeline_config: configs/pipeline_rsna.yaml
+
+# cpu por padrão: a GPU fica reservada para treino e explicabilidade.
+dispositivo: cpu
+threads_cpu: 8
+
+# Segunda passada com flip vertical (augmentation do treino) só para medir a
+# estabilidade do escore. O escore oficial é sempre o da imagem sem flip,
+# porque os limiares foram escolhidos assim na validação.
+tta_flip_vertical: true
+
+# Probabilidade calibrada exibida ao lado do escore: o recalibrador é ajustado na hora,
+# nas mamas da validação do próprio run (predicoes_val_mama.csv), como em
+# scripts/rsna_calibrar.py. platt (recomendado: corrige o deslocamento da
+# prevalência do treino 1:10), temperatura, isotonica ou null. As faixas e os
+# limiares continuam no escore bruto: a calibração só muda o que é exibido.
+calibracao: platt
+
+# Resultados (JSON, sem pixels) e auditoria. Fora do git.
+dados_dir: serving/dados
+
+max_arquivo_mb: 120
+origens_cors:
+  - http://localhost:5173
+  - http://127.0.0.1:5173

@@ -1,0 +1,144 @@
+{
+  "run": "convnext_tiny_cinza_seed3",
+  "metrica_selecao": "f2_melhor",
+  "limiares_validacao": {
+    "selecao": 0.7341195344924927,
+    "sens90": 0.07696083933115005
+  },
+  "sem_limiar": {
+    "pf1": 0.11274206833723913,
+    "f1_melhor": 0.31034482758620685,
+    "limiar_f1": 0.8333246111869812,
+    "f1_5_melhor": 0.29313725490196074,
+    "limiar_f1_5": 0.6817267537117004,
+    "f2_melhor": 0.3231597845601436,
+    "limiar_f2": 0.4445647597312927,
+    "roc_auc": 0.8188808373590981,
+    "pr_auc": 0.23752559536016377,
+    "sens_esp90": 0.5555555555555556,
+    "esp_sens90": 0.4628985507246377,
+    "limiar_sens90": 0.07159119844436646,
+    "n_mamas": 3522,
+    "n_positivas": 72
+  },
+  "pontos_de_operacao": {
+    "selecao": {
+      "f1": 0.27814569536423844,
+      "f1_5": 0.283195020746888,
+      "f2": 0.28610354223433243,
+      "precisao": 0.26582278481012656,
+      "sensibilidade": 0.2916666666666667,
+      "especificidade": 0.9831884057971014,
+      "vp": 21,
+      "fp": 58,
+      "fn": 51,
+      "vn": 3392
+    },
+    "sens90": {
+      "f1": 0.0661764705882353,
+      "f1_5": 0.10268304914744232,
+      "f2": 0.14858490566037733,
+      "precisao": 0.034388646288209604,
+      "sensibilidade": 0.875,
+      "especificidade": 0.4872463768115942,
+      "vp": 63,
+      "fp": 1769,
+      "fn": 9,
+      "vn": 1681
+    }
+  },
+  "ic95": {
+    "pf1": {
+      "ic_inferior": 0.08589579430509814,
+      "ic_superior": 0.14086396062987555,
+      "reamostras": 2000
+    },
+    "f1_melhor": {
+      "ic_inferior": 0.21767968056787937,
+      "ic_superior": 0.41739130434782606,
+      "reamostras": 2000
+    },
+    "f1_5_melhor": {
+      "ic_inferior": 0.22785837759078525,
+      "ic_superior": 0.4014070310912416,
+      "reamostras": 2000
+    },
+    "f2_melhor": {
+      "ic_inferior": 0.25889716376208566,
+      "ic_superior": 0.4176348358482929,
+      "reamostras": 2000
+    },
+    "roc_auc": {
+      "ic_inferior": 0.7634906722869709,
+      "ic_superior": 0.8689747606892396,
+      "reamostras": 2000
+    },
+    "pr_auc": {
+      "ic_inferior": 0.14012642634846764,
+      "ic_superior": 0.34549140946437273,
+      "reamostras": 2000
+    },
+    "sens_esp90": {
+      "ic_inferior": 0.4324170761670762,
+      "ic_superior": 0.6666666666666666,
+      "reamostras": 2000
+    },
+    "esp_sens90": {
+      "ic_inferior": 0.2739534051275316,
+      "ic_superior": 0.6593078971465507,
+      "reamostras": 2000
+    },
+    "selecao_f1": {
+      "ic_inferior": 0.18178400546821602,
+      "ic_superior": 0.3708751182592241,
+      "reamostras": 2000
+    },
+    "selecao_f1_5": {
+      "ic_inferior": 0.18469945355191258,
+      "ic_superior": 0.3764266114392995,
+      "reamostras": 2000
+    },
+    "selecao_f2": {
+      "ic_inferior": 0.18633317909199312,
+      "ic_superior": 0.3825367092426832,
+      "reamostras": 2000
+    },
+    "selecao_sensibilidade": {
+      "ic_inferior": 0.18916960438699573,
+      "ic_superior": 0.39563492063492045,
+      "reamostras": 2000
+    },
+    "selecao_especificidade": {
+      "ic_inferior": 0.9787224850475537,
+      "ic_superior": 0.9872463768115942,
+      "reamostras": 2000
+    },
+    "sens90_f1": {
+      "ic_inferior": 0.05149763531266422,
+      "ic_superior": 0.08161474283949947,
+      "reamostras": 2000
+    },
+    "sens90_f1_5": {
+      "ic_inferior": 0.08050065335024317,
+      "ic_superior": 0.12558364349411733,
+      "reamostras": 2000
+    },
+    "sens90_f2": {
+      "ic_inferior": 0.11784511784511785,
+      "ic_superior": 0.17968455723474036,
+      "reamostras": 2000
+    },
+    "sens90_sensibilidade": {
+      "ic_inferior": 0.7926710484637315,
+      "ic_superior": 0.9436619718309859,
+      "reamostras": 2000
+    },
+    "sens90_especificidade": {
+      "ic_inferior": 0.47130780531668337,
+      "ic_superior": 0.5033264761709846,
+      "reamostras": 2000
+    }
+  },
+  "checkpoint_epoca": 10,
+  "checkpoint_pesos": "modelo"
+}
