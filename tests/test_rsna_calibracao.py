@@ -1,9 +1,12 @@
 """Testes da recalibração das probabilidades (dados sintéticos)."""
 
-import numpy as np
 import pytest
 
-from src.evaluation import rsna_calibracao as cal
+np = pytest.importorskip("numpy")
+pytest.importorskip("scipy")
+pytest.importorskip("sklearn")
+
+from src.evaluation import rsna_calibracao as cal  # noqa: E402
 
 
 def _dados(n=20000, prevalencia=0.02, semente=0):

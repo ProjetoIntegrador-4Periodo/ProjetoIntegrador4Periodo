@@ -1,11 +1,16 @@
 """Testes dos mapas CAM, do teste de sanidade e da deleção/inserção (modelos pequenos, CPU)."""
 
-import numpy as np
 import pytest
-import timm
-import torch
 
-from src.explainability import rsna_cam as xai
+np = pytest.importorskip("numpy")
+torch = pytest.importorskip("torch")
+timm = pytest.importorskip("timm")
+pytest.importorskip("cv2")
+pytest.importorskip("scipy")
+pytest.importorskip("skimage")
+pytest.importorskip("pytorch_grad_cam")
+
+from src.explainability import rsna_cam as xai  # noqa: E402
 
 
 @pytest.fixture(scope="module")

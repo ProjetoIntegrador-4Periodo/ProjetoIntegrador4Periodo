@@ -1,10 +1,11 @@
 """Caminhos da máquina vêm do configs/local.yaml, fora do git."""
 
 import pytest
-import yaml
 
-from src.utils.config_local import da_maquina
-from src.utils.paths import CONFIGS_DIR, PROJECT_ROOT
+yaml = pytest.importorskip("yaml")
+
+from src.utils.config_local import da_maquina  # noqa: E402
+from src.utils.paths import CONFIGS_DIR, PROJECT_ROOT  # noqa: E402
 
 
 def test_local_completa_a_config_e_a_config_vence(tmp_path):
